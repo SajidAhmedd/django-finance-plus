@@ -23,7 +23,7 @@ def test_seed_data_drives_all_features(client):
     flagged = {a.transaction.merchant for a in anomalies.detect_anomalies(txns)}
     assert "Gucci London" in flagged and "Pret A Manger" in flagged
 
-    assert forecast.forecast_next_month(txns).method == "holt"
+    assert forecast.forecast_next_month(txns).method == "ses"
 
     client.force_login(user)
     page = client.get(reverse("insights")).content.decode()

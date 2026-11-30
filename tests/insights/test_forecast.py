@@ -2,7 +2,13 @@ from datetime import date
 
 import pytest
 
-from django_finance.apps.insights.engines.forecast import backtest, forecast_next_month, holt_forecast, monthly_totals
+from django_finance.apps.insights.engines.forecast import (
+    backtest,
+    forecast_next_month,
+    holt_forecast,
+    monthly_totals,
+    ses_forecast,
+)
 
 from .helpers import txn
 
@@ -23,11 +29,26 @@ def test_holt_follows_linear_trend():
     assert 155 <= pred <= 165
 
 
-def test_forecast_uses_holt_with_enough_history():
+def test_forecast_uses_ses_by_default():
     fc = forecast_next_month(_series([100, 110, 120, 130, 140, 150]))
-    assert fc.method == "holt"
+    assert fc.method == "ses"
     assert fc.month == "2026-07"
     assert fc.lower <= fc.predicted <= fc.upper
+
+
+def test_holt_used_only_with_long_history():
+    txns = [txn(date(2024 + i // 12, i % 12 + 1, 5), 100 + 5 * i, "Tesco", "FOOD_AND_DRINK") for i in range(24)]
+    assert forecast_next_month(txns).method == "holt"
+
+
+def test_ses_smooths_noise():
+    pred, errs = ses_forecast([100, 300, 100, 300, 100, 300])
+    assert 150 < pred < 250 and len(errs) == 5
+
+
+def test_partial_first_month_is_dropped():
+    txns = [txn(date(2026, 1, 25), 5)] + _series([100, 100, 100, 100])[1:] + [txn(date(2026, 5, 10), 100)]
+    assert monthly_totals(txns)[0][0] == "2026-02"
 
 
 def test_forecast_falls_back_to_average_and_handles_year_end():
@@ -41,7 +62,11 @@ def test_forecast_never_negative():
     assert pred >= 0
 
 
-def test_backtest_beats_naive_on_trending_series():
-    result = backtest([100, 112, 119, 133, 141, 150, 163, 170, 184, 190])
+def test_backtest_reports_all_methods():
+    noisy = [100, 140, 95, 150, 105, 145, 98, 152, 102, 148]
+    result = backtest(noisy)
     assert result["n"] == 7
-    assert result["holt_mae"] < result["naive_mae"]
+    assert result["ses_mae"] < result["naive_mae"]  # smoothing beats naive on noisy data
+    assert result["ses_improvement_pct"] > 0
+    trending = backtest([100, 112, 119, 133, 141, 150, 163, 170, 184, 190])
+    assert trending["holt_mae"] < trending["naive_mae"]  # Holt wins when there is a real trend
