@@ -25,7 +25,9 @@ from statistics import mean, pstdev
 
 from . import TxnRecord
 
-GRID = [0.2, 0.4, 0.6, 0.8]
+ALPHAS = [0.1, 0.2, 0.3, 0.5, 0.7, 0.9]
+BETAS = [0.0, 0.05, 0.1, 0.2]  # beta = 0 reduces to simple exponential smoothing
+PARTIAL_MONTH_DAY = 7  # history starting after this day of the month is a partial month
 
 
 @dataclass
@@ -48,8 +50,14 @@ def monthly_totals(transactions: list[TxnRecord], category: str | None = None, u
         totals[t.date.strftime("%Y-%m")] += float(t.amount)
     if not totals:
         return []
-    # fill missing months with 0 so the series is continuous
+    # A history that starts mid-month gives a misleadingly small first total, which Holt's
+    # method would read as a huge upward trend. Drop that partial month when we can afford to.
     keys = sorted(totals)
+    first_day = min(t.date for t in transactions if t.is_spending and (not category or t.category == category))
+    if len(keys) > 3 and first_day.day > PARTIAL_MONTH_DAY:
+        totals.pop(keys[0])
+        keys = keys[1:]
+    # fill missing months with 0 so the series is continuous
     y, m = map(int, keys[0].split("-"))
     end = keys[-1]
     out = []
@@ -65,7 +73,10 @@ def monthly_totals(transactions: list[TxnRecord], category: str | None = None, u
 
 
 def _holt(series: list[float], alpha: float, beta: float):
-    level, trend = series[0], series[1] - series[0]
+    # Initial trend = average change over the first (up to) 3 steps, which is far less
+    # sensitive to one noisy month than series[1] - series[0].
+    k = min(3, len(series) - 1)
+    level, trend = series[0], (series[k] - series[0]) / k
     errors = []
     for y in series[1:]:
         pred = level + trend
@@ -78,8 +89,8 @@ def _holt(series: list[float], alpha: float, beta: float):
 
 def holt_forecast(series: list[float]):
     best = None
-    for a in GRID:
-        for b in GRID:
+    for a in ALPHAS:
+        for b in BETAS:
             pred, errs = _holt(series, a, b)
             sse = sum(e * e for e in errs)
             if best is None or sse < best[0]:
