@@ -13,12 +13,12 @@ Iglewicz and Hoaglin). Each transaction is compared with the user's *own history
 category*, so a £900 rent payment is normal while a £900 restaurant bill is not.
 
 Two extra rules cover cases where there is not enough history for statistics:
-* ``first_large_merchant``: first-ever payment to a merchant that is larger than
-  ``LARGE_MULTIPLE`` x the user's median spend.
+* ``first_large_merchant``: a one-off payment to a merchant that is larger than
+  ``LARGE_MULTIPLE`` x the user's median spend (merchants paid repeatedly are excluded).
 * ``duplicate``: same merchant and same amount on the same day (possible double charge).
 """
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from dataclasses import dataclass
 from decimal import Decimal
 from statistics import median
@@ -78,9 +78,12 @@ def detect_anomalies(transactions: list[TxnRecord], threshold: float = THRESHOLD
     if spending:
         overall_median = Decimal(str(median([float(t.amount) for t in spending])))
         seen: set[str] = set()
+        counts = Counter(normalise_merchant(t.merchant) for t in spending)
         for t in sorted(spending, key=lambda x: x.date):
             key = normalise_merchant(t.merchant)
-            if key not in seen and overall_median and t.amount > overall_median * LARGE_MULTIPLE:
+            # A merchant paid repeatedly (e.g. rent) became an established payee, so its first
+            # payment is not suspicious in hindsight. Only one-off large payments are flagged.
+            if key not in seen and counts[key] == 1 and overall_median and t.amount > overall_median * LARGE_MULTIPLE:
                 found.setdefault(
                     t.id,
                     Anomaly(

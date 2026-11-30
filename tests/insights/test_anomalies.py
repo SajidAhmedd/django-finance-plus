@@ -53,3 +53,8 @@ def test_duplicate_charge_detected():
 def test_income_is_ignored_and_empty_input():
     assert detect_anomalies([txn(D, -5000, "Salary", "INCOME")]) == []
     assert detect_anomalies([]) == []
+
+
+def test_first_payment_to_regular_payee_is_not_flagged():
+    rent = [txn(D + timedelta(days=30 * i), 950, "Landlord", "RENT_AND_UTILITIES") for i in range(3)]
+    assert detect_anomalies(_food([8, 9, 10]) + rent) == []
