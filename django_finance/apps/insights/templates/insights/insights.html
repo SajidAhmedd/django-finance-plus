@@ -1,0 +1,62 @@
+{% extends "_base_dashboard.html" %}
+{% block title %}Insights{% endblock title %}
+{% block cdns %}<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>{% endblock cdns %}
+{% block content %}
+<div class="px-6 max-w-7xl mx-auto space-y-10">
+  <h2 class="text-3xl font-semibold text-gray-700">Insights</h2>
+
+  <section id="forecast" class="bg-white border border-gray-200 rounded-lg shadow p-6">
+    <h3 class="text-xl font-semibold text-gray-800">Next month forecast</h3>
+    {% if forecast %}
+      <p class="mt-2 text-gray-600">Expected spending for <strong>{{ forecast.month }}</strong>:
+        <span class="text-2xl font-bold text-gray-900">£{{ forecast.predicted|floatformat:2 }}</span>
+        <span class="text-sm">(likely range £{{ forecast.lower|floatformat:0 }} – £{{ forecast.upper|floatformat:0 }}, method: {{ forecast.method }})</span></p>
+      <canvas id="forecastChart" height="90" class="mt-4"></canvas>
+      {{ forecast.history|json_script:"forecast-history" }}
+    {% else %}
+      <p class="mt-2 text-gray-500">Not enough transaction history yet.</p>
+    {% endif %}
+  </section>
+
+  <section id="subscriptions" class="bg-white border border-gray-200 rounded-lg shadow p-6">
+    <h3 class="text-xl font-semibold text-gray-800">Recurring payments &amp; subscriptions
+      <span class="text-sm font-normal text-gray-500">– about £{{ subscriptions_total }} per month</span></h3>
+    <table class="w-full mt-4 text-sm text-left text-gray-600">
+      <thead class="text-xs uppercase bg-gray-50"><tr><th class="px-4 py-2">Merchant</th><th class="px-4 py-2">How often</th><th class="px-4 py-2">Amount</th><th class="px-4 py-2">Per month</th><th class="px-4 py-2">Next payment</th><th class="px-4 py-2">Confidence</th></tr></thead>
+      <tbody>
+      {% for s in subscriptions %}
+        <tr class="border-b"><td class="px-4 py-2 font-medium text-gray-900">{{ s.display_name }}</td><td class="px-4 py-2">{{ s.cadence }}</td><td class="px-4 py-2">£{{ s.typical_amount }}</td><td class="px-4 py-2">£{{ s.monthly_cost }}</td><td class="px-4 py-2">{{ s.next_expected|date:"d M Y" }}</td><td class="px-4 py-2">{{ s.confidence|floatformat:2 }}</td></tr>
+      {% empty %}
+        <tr><td colspan="6" class="px-4 py-3 text-gray-500">No recurring payments detected.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section id="anomalies" class="bg-white border border-gray-200 rounded-lg shadow p-6">
+    <h3 class="text-xl font-semibold text-gray-800">Unusual transactions (last 90 days)</h3>
+    <ul class="mt-4 divide-y">
+    {% for a in anomalies %}
+      <li class="py-3"><span class="font-medium text-gray-900">{{ a.transaction.merchant }}</span> · £{{ a.transaction.amount }} · {{ a.transaction.date|date:"d M" }}
+        <p class="text-sm text-red-700">{{ a.explanation }}</p></li>
+    {% empty %}
+      <li class="py-3 text-gray-500">Nothing unusual found.</li>
+    {% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock content %}
+{% block javascript %}
+<script>
+  const el = document.getElementById("forecast-history");
+  if (el) {
+    const hist = JSON.parse(el.textContent);
+    const labels = hist.map(h => h[0]); const data = hist.map(h => h[1]);
+    labels.push("{{ forecast.month }}");
+    new Chart(document.getElementById("forecastChart"), {type: "line", data: {labels, datasets: [
+      {label: "Monthly spending (£)", data: data, borderColor: "#2E5EAA", tension: 0.2},
+      {label: "Forecast (£)", data: [...Array(data.length - 1).fill(null), data[data.length - 1], {{ forecast.predicted|default:0 }}], borderColor: "#D98E04", borderDash: [6, 4]}
+    ]}});
+  }
+</script>
+{% endblock javascript %}

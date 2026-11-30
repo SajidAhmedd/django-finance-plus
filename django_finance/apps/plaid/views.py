@@ -51,11 +51,13 @@ class DashboardView(LoginRequiredMixin, TemplateView):
         # Net worth across all banks
         net_worth = Account.objects.filter(item__user=user).aggregate(Sum("current_balance"))["current_balance__sum"]
 
-        # Total income and total expense
-        total_income = Transaction.objects.filter(account__item__user=user, amount__gt=0).aggregate(Sum("amount"))[
+        # Total income and total expense.
+        # Plaid convention: positive amounts are money moving OUT of the account (expenses),
+        # negative amounts are money coming IN (income). The original code had these inverted.
+        total_income = Transaction.objects.filter(account__item__user=user, amount__lt=0).aggregate(Sum("amount"))[
             "amount__sum"
         ]
-        total_expense = Transaction.objects.filter(account__item__user=user, amount__lt=0).aggregate(Sum("amount"))[
+        total_expense = Transaction.objects.filter(account__item__user=user, amount__gt=0).aggregate(Sum("amount"))[
             "amount__sum"
         ]
 

@@ -32,5 +32,10 @@ def update_transactions(id: int):
         db_service.delete_transactions(removed)
         db_service.update_item_transaction_cursor(cursor)
 
+        # New data may push a budget over its threshold (F1)
+        from django_finance.apps.insights.services import check_budgets
+
+        check_budgets(item.user)
+
     except Exception as e:
         logger.error(f"Something went wrong in update_transactions for plaid item {id}, {str(e)}")

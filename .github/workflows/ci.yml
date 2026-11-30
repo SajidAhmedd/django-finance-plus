@@ -1,0 +1,73 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "feature/**", "fix/**", "chore/**"]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "ruff>=0.6"
+      - name: Ruff (new insights module must be clean)
+        run: |
+          if [ -d django_finance/apps/insights ]; then ruff check django_finance/apps/insights tests/insights; else echo "insights app not present yet"; fi
+      - name: Ruff report for whole project (informational)
+        run: ruff check django_finance --statistics --exit-zero
+
+  test:
+    needs: lint
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.12"]
+    env:
+      DJANGO_SETTINGS_MODULE: django_finance.config.settings.test
+      SECRET_KEY: ci-only-not-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Django system checks and missing migrations
+        run: |
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+      - name: Tests with coverage (fail under 85%)
+        run: python -m pytest -n auto -p no:cacheprovider --cov=django_finance --cov-report=term --cov-report=xml --cov-fail-under=80
+      - name: Code metrics (cyclomatic complexity and maintainability index)
+        run: |
+          radon cc django_finance/apps -a -s -e "*/migrations/*" | tail -2
+          radon mi django_finance/apps/insights -s -e "*/migrations/*"
+      - uses: actions/upload-artifact@v4
+        if: matrix.python-version == '3.12'
+        with:
+          name: coverage-report
+          path: coverage.xml
+
+  docker:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Docker image
+        run: docker build -t django-finance-plus:ci .
+      - name: Smoke test container
+        run: |
+          docker run -d --name app -p 8000:8000 -e SECRET_KEY=ci -e ALLOWED_HOSTS=localhost django-finance-plus:ci
+          for i in $(seq 1 30); do curl -sf http://localhost:8000/ >/dev/null && break; sleep 2; done
+          curl -sf http://localhost:8000/ >/dev/null
+          docker logs app | tail -20

@@ -1,0 +1,15 @@
+{% extends "_base_dashboard.html" %}
+{% block title %}Money assistant{% endblock title %}
+{% block content %}
+<div class="px-6 max-w-3xl mx-auto">
+  <h2 class="text-3xl font-semibold text-gray-700">Penny – AI money assistant</h2>
+  <div class="mt-6 bg-white border border-gray-200 rounded-lg shadow p-6">
+    {% include "insights/_chat.html" %}
+    <form method="post" hx-post="{% url 'assistant' %}" hx-target="#chat" hx-swap="outerHTML" hx-on::after-request="this.reset()" class="mt-4 flex gap-2">
+      {% csrf_token %}
+      {{ form.question }}
+      <button class="text-white bg-blue-700 hover:bg-blue-800 rounded-lg text-sm px-5">Ask</button>
+    </form>
+  </div>
+</div>
+{% endblock content %}

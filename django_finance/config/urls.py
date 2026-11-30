@@ -8,9 +8,10 @@ urlpatterns = [
     path("", TemplateView.as_view(template_name="index.html"), name="index"),
     path("accounts/", include("allauth.urls")),
     path("finance/", include("django_finance.apps.plaid.urls")),
+    path("insights/", include("django_finance.apps.insights.urls")),
 ]
 
-if settings.DEBUG:
+if settings.DEBUG and "debug_toolbar" in settings.INSTALLED_APPS:
     import debug_toolbar
 
     urlpatterns = [

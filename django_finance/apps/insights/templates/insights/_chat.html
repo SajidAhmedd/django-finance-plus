@@ -1,0 +1,11 @@
+<div id="chat" class="space-y-3">
+  {% for m in chat %}
+    <div class="flex {% if m.role == 'user' %}justify-end{% endif %}">
+      <div class="max-w-xl rounded-lg px-4 py-2 text-sm whitespace-pre-line {% if m.role == 'user' %}bg-blue-700 text-white{% else %}bg-gray-100 text-gray-900{% endif %}">{{ m.content }}</div>
+    </div>
+  {% empty %}
+    <p class="text-gray-500 text-sm">Ask Penny anything about your spending, budgets or subscriptions.</p>
+  {% endfor %}
+  {% if error %}<p class="text-sm text-red-700" role="alert">{{ error }}</p>{% endif %}
+  <p class="text-xs text-gray-400">{{ remaining }} questions left today. Penny gives general budgeting help, not financial advice.</p>
+</div>
