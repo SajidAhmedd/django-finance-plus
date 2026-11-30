@@ -10,7 +10,7 @@ urlpatterns = [
     path("finance/", include("django_finance.apps.plaid.urls")),
 ]
 
-if settings.DEBUG:
+if settings.DEBUG and "debug_toolbar" in settings.INSTALLED_APPS:
     import debug_toolbar
 
     urlpatterns = [

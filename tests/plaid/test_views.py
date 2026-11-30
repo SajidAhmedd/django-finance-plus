@@ -40,8 +40,9 @@ class TestDashboardView:
         assert response.context["no_of_banks"] == 1
         assert response.context["name_of_banks_connected"][0] == "BOA"
         assert response.context["net_worth"] == Decimal(1000)
-        assert response.context["total_income"] == Decimal(50)
-        assert response.context["total_expense"] is None
+        # Regression: Plaid reports outflows as positive amounts, so a +50 transaction is an expense.
+        assert response.context["total_income"] is None
+        assert response.context["total_expense"] == Decimal(50)
         assert response.context["transactions"].count() == 1
         assert response.context["category_spending"][0]["total_spending"] == Decimal(50)
         assert json.loads(response.context["category_spending_json"])[0]["total_spending"] == "50"
