@@ -27,7 +27,8 @@ class InsightsView(LoginRequiredMixin, TemplateView):
             subscriptions=subs,
             subscriptions_total=subscriptions.total_monthly_cost(subs),
             anomalies=anomalies.detect_anomalies([t for t in txns if t.date >= today - timedelta(days=90)])[:15],
-            forecast=forecast.forecast_next_month(txns, until=today.replace(day=1)),
+            # Train on complete months only; predict next calendar month (2 steps ahead)
+            forecast=forecast.forecast_next_month(txns, until=today.replace(day=1), horizon=2),
         )
         return ctx
 

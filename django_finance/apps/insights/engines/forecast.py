@@ -114,12 +114,15 @@ def _next_month(key: str) -> str:
     return f"{y + (m == 12):04d}-{(m % 12) + 1:02d}"
 
 
-def forecast_next_month(transactions, category=None, until=None) -> Forecast | None:
+def forecast_next_month(transactions, category=None, until=None, horizon: int = 1) -> Forecast | None:
+    """Forecast ``horizon`` months after the last complete month (horizon=2 skips the current, partial month)."""
     hist = monthly_totals(transactions, category, until)
     if not hist:
         return None
     values = [v for _, v in hist]
-    nxt = _next_month(hist[-1][0])
+    nxt = hist[-1][0]
+    for _ in range(horizon):
+        nxt = _next_month(nxt)
     if len(values) < 3:
         avg = mean(values)
         return Forecast(nxt, round(avg, 2), round(avg * 0.8, 2), round(avg * 1.2, 2), "average", hist)

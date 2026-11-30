@@ -112,7 +112,7 @@ def build_context(user, today: date | None = None) -> dict:
     month_start = today.replace(day=1)
     last_month_start = (month_start - timedelta(days=1)).replace(day=1)
     this_month = [t for t in spending if t.date >= month_start]
-    fc = forecast.forecast_next_month(txns, until=month_start)
+    fc = forecast.forecast_next_month(txns, until=month_start, horizon=2)
 
     return {
         "today": today.isoformat(),

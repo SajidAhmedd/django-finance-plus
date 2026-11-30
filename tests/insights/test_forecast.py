@@ -70,3 +70,8 @@ def test_backtest_reports_all_methods():
     assert result["ses_improvement_pct"] > 0
     trending = backtest([100, 112, 119, 133, 141, 150, 163, 170, 184, 190])
     assert trending["holt_mae"] < trending["naive_mae"]  # Holt wins when there is a real trend
+
+
+def test_horizon_skips_current_month():
+    fc = forecast_next_month(_series([100, 110, 120, 130, 140, 150]), horizon=2)
+    assert fc.month == "2026-08"
