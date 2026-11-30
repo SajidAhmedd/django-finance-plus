@@ -1,3 +1,48 @@
+# Django Finance Plus
+
+[![CI](https://github.com/SajidAhmedd/django-finance-plus/actions/workflows/ci.yml/badge.svg)](https://github.com/SajidAhmedd/django-finance-plus/actions/workflows/ci.yml)
+
+An enhanced version of [earthcomfy/django_finance](https://github.com/earthcomfy/django_finance), built for the
+CN7021 Advanced Software Engineering group project at the University of East London (Group G.2.D, 2026-27).
+
+## What we added
+
+| ID | Feature | Where |
+|----|---------|-------|
+| F1 | Category budgets with warning/exceeded alerts and e-mail | `apps/insights/engines/budgets.py`, `services.py` |
+| F2 | Recurring subscription detector | `apps/insights/engines/subscriptions.py` |
+| F3 | Unusual-transaction detection (modified z-score, duplicates, new large merchants) | `apps/insights/engines/anomalies.py` |
+| F4 | Next-month spending forecast (Holt's linear smoothing, backtested) | `apps/insights/engines/forecast.py` |
+| F5 | AI money assistant "Penny" using the Claude API | `apps/insights/assistant.py` |
+| SE | GitHub Actions CI, Docker, 39 new tests, security and correctness fixes | `.github/`, `Dockerfile`, `tests/insights/` |
+
+Fixes to the original: `DEBUG` env var was always truthy; dashboard income/expense were inverted;
+`fido2` 2.x broke two-factor authentication.
+
+## Run it locally (no Plaid keys needed)
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements-dev.txt
+cp .env.template .env            # add ANTHROPIC_API_KEY to try the assistant
+cd theme/static_src && npm install && npm run build && cd ../..
+python manage.py migrate
+python manage.py seed_demo_data --email demo@example.com --password demo12345
+python manage.py runserver       # log in, then open Insights / Budgets / Money assistant
+```
+
+Run the tests: `pytest` (88 tests). Run with Docker: `docker compose up --build`.
+
+## Credit and licence
+
+The original project is by earthcomfy (Hana Belay). The upstream repository has **no licence file**, so all
+rights remain with the original author; this fork is used for non-commercial educational purposes only, with
+full attribution. Our additions are offered under the same terms.
+
+---
+
+## Original README
+
 # Personal Finance Management App with Django, HTMX, Alpine, Tailwind, and Plaid
 
 This project is a personal finance management app that integrates [Plaid](https://plaid.com/) to link bank accounts and provide financial insights. I used [Plaid’s official examples](https://github.com/plaid/pattern) from their repository as a reference.
