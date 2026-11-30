@@ -1,0 +1,35 @@
+{% extends "_base_dashboard.html" %}
+{% block title %}Budgets{% endblock title %}
+{% block content %}
+<div class="px-6 max-w-5xl mx-auto space-y-8">
+  <h2 class="text-3xl font-semibold text-gray-700">Budgets</h2>
+  <div class="grid gap-4">
+  {% for budget, s in statuses %}
+    <div class="bg-white border border-gray-200 rounded-lg shadow p-5" data-testid="budget-{{ budget.category }}">
+      <div class="flex justify-between items-center">
+        <p class="font-semibold text-gray-900">{{ budget.get_category_display }}</p>
+        <form method="post" action="{% url 'budget_delete' budget.pk %}">{% csrf_token %}<button class="text-xs text-red-600 hover:underline">Delete</button></form>
+      </div>
+      <p class="text-sm text-gray-600 mt-1">£{{ s.spent }} of £{{ s.limit }} ({{ s.percent }}%) · projected £{{ s.projected }} by month end</p>
+      <div class="w-full bg-gray-200 rounded-full h-2.5 mt-3">
+        <div class="h-2.5 rounded-full {% if s.level == 'EXCEEDED' %}bg-red-600{% elif s.level == 'WARNING' %}bg-yellow-400{% else %}bg-green-600{% endif %}" style="width: {% if s.percent > 100 %}100{% else %}{{ s.percent }}{% endif %}%"></div>
+      </div>
+    </div>
+  {% empty %}
+    <p class="text-gray-500">No budgets yet. Add one below.</p>
+  {% endfor %}
+  </div>
+  <form method="post" class="bg-white border border-gray-200 rounded-lg shadow p-6 grid gap-4 md:grid-cols-4 items-end">
+    {% csrf_token %}
+    <div><label class="text-sm">Category</label>{{ form.category }}</div>
+    <div><label class="text-sm">Monthly limit (£)</label>{{ form.monthly_limit }}</div>
+    <div><label class="text-sm">Warn at (%)</label>{{ form.alert_threshold }}</div>
+    <div><label class="text-sm">{{ form.email_alerts }} E-mail me</label>
+      <button class="mt-2 w-full text-white bg-blue-700 hover:bg-blue-800 rounded-lg text-sm px-5 py-2.5">Save budget</button></div>
+  </form>
+  <section>
+    <h3 class="text-lg font-semibold text-gray-800">Recent alerts</h3>
+    <ul class="mt-2 text-sm text-gray-600">{% for a in alerts %}<li>{{ a.created_at|date:"d M" }} – {{ a.get_level_display }}: {{ a.budget.get_category_display }} (£{{ a.spent }})</li>{% empty %}<li>No alerts.</li>{% endfor %}</ul>
+  </section>
+</div>
+{% endblock content %}
