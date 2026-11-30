@@ -1,0 +1,23 @@
+services:
+  web:
+    build: .
+    env_file: .env
+    environment:
+      SQLITE_PATH: /data/db.sqlite3
+      CELERY_BROKER_URL: redis://redis:6379/0
+    ports: ["8000:8000"]
+    volumes: [db:/data]
+    depends_on: [redis]
+  worker:
+    build: .
+    env_file: .env
+    environment:
+      SQLITE_PATH: /data/db.sqlite3
+      CELERY_BROKER_URL: redis://redis:6379/0
+    command: celery -A django_finance.config worker -Q celery,long -l info
+    volumes: [db:/data]
+    depends_on: [redis]
+  redis:
+    image: redis:7-alpine
+volumes:
+  db:
