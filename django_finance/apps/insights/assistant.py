@@ -46,76 +46,92 @@ class DailyLimitReached(Exception):
     pass
 
 
+def _total(items) -> float:
+    return round(sum(float(t.amount) for t in items), 2)
+
+
+def _sum_by(items, key) -> dict[str, float]:
+    out: dict[str, float] = {}
+    for t in items:
+        out[key(t)] = round(out.get(key(t), 0) + float(t.amount), 2)
+    return dict(sorted(out.items(), key=lambda kv: -kv[1]))
+
+
+def _budgets_summary(user, today):
+    return [
+        {
+            "category": b.category,
+            "limit": float(s.limit),
+            "spent": float(s.spent),
+            "percent": s.percent,
+            "projected_month_end": float(s.projected),
+        }
+        for b, s in budget_statuses(user, today)
+    ]
+
+
+def _subscriptions_summary(txns):
+    return [
+        {
+            "name": s.display_name,
+            "cadence": s.cadence,
+            "amount": float(s.typical_amount),
+            "monthly_cost": float(s.monthly_cost),
+            "next_expected": s.next_expected.isoformat(),
+        }
+        for s in subscriptions.detect_subscriptions(txns)
+    ]
+
+
+def _anomalies_summary(txns, today):
+    recent = [t for t in txns if t.date >= today - timedelta(days=60)]
+    return [
+        {
+            "date": a.transaction.date.isoformat(),
+            "merchant": a.transaction.merchant,
+            "amount": float(a.transaction.amount),
+            "why": a.explanation,
+        }
+        for a in anomalies.detect_anomalies(recent)[:5]
+    ]
+
+
+def _recent(txns, n=25):
+    latest = sorted(txns, key=lambda t: t.date, reverse=True)[:n]
+    return [
+        {"date": t.date.isoformat(), "merchant": t.merchant, "amount": float(t.amount), "category": t.category}
+        for t in latest
+    ]
+
+
 def build_context(user, today: date | None = None) -> dict:
+    """Aggregated, data-minimised summary sent to the model (no account numbers or tokens)."""
     today = today or date.today()
     txns = user_transactions(user, since=today - timedelta(days=365))
     spending = [t for t in txns if t.is_spending]
     month_start = today.replace(day=1)
-
-    def total(items):
-        return round(sum(float(t.amount) for t in items), 2)
-
-    this_month = [t for t in spending if t.date >= month_start]
     last_month_start = (month_start - timedelta(days=1)).replace(day=1)
-    last_month = [t for t in spending if last_month_start <= t.date < month_start]
-
-    by_cat: dict[str, float] = {}
-    for t in this_month:
-        by_cat[t.category] = round(by_cat.get(t.category, 0) + float(t.amount), 2)
-    merchants: dict[str, float] = {}
-    for t in spending:
-        if t.date >= today - timedelta(days=90):
-            merchants[t.merchant] = round(merchants.get(t.merchant, 0) + float(t.amount), 2)
-
-    subs = subscriptions.detect_subscriptions(txns)
-    anoms = anomalies.detect_anomalies([t for t in txns if t.date >= today - timedelta(days=60)])
+    this_month = [t for t in spending if t.date >= month_start]
     fc = forecast.forecast_next_month(txns, until=month_start)
 
     return {
         "today": today.isoformat(),
-        "spent_this_month": total(this_month),
-        "spent_last_month": total(last_month),
-        "income_this_month": round(
-            -sum(float(t.amount) for t in txns if not t.is_spending and t.date >= month_start), 2
+        "spent_this_month": _total(this_month),
+        "spent_last_month": _total([t for t in spending if last_month_start <= t.date < month_start]),
+        "income_this_month": -_total([t for t in txns if not t.is_spending and t.date >= month_start]),
+        "this_month_by_category": _sum_by(this_month, lambda t: t.category),
+        "top_merchants_last_90_days": dict(
+            list(_sum_by([t for t in spending if t.date >= today - timedelta(days=90)], lambda t: t.merchant).items())[
+                :10
+            ]
         ),
-        "this_month_by_category": dict(sorted(by_cat.items(), key=lambda kv: -kv[1])),
-        "top_merchants_last_90_days": dict(sorted(merchants.items(), key=lambda kv: -kv[1])[:10]),
-        "budgets": [
-            {
-                "category": b.category,
-                "limit": float(s.limit),
-                "spent": float(s.spent),
-                "percent": s.percent,
-                "projected_month_end": float(s.projected),
-            }
-            for b, s in budget_statuses(user, today)
-        ],
-        "subscriptions": [
-            {
-                "name": s.display_name,
-                "cadence": s.cadence,
-                "amount": float(s.typical_amount),
-                "monthly_cost": float(s.monthly_cost),
-                "next_expected": s.next_expected.isoformat(),
-            }
-            for s in subs
-        ],
-        "unusual_transactions": [
-            {
-                "date": a.transaction.date.isoformat(),
-                "merchant": a.transaction.merchant,
-                "amount": float(a.transaction.amount),
-                "why": a.explanation,
-            }
-            for a in anoms[:5]
-        ],
+        "budgets": _budgets_summary(user, today),
+        "subscriptions": _subscriptions_summary(txns),
+        "unusual_transactions": _anomalies_summary(txns, today),
         "forecast_next_month": {"month": fc.month, "predicted": fc.predicted, "range": [fc.lower, fc.upper]}
         if fc
         else None,
-        "recent_transactions": [
-            {"date": t.date.isoformat(), "merchant": t.merchant, "amount": float(t.amount), "category": t.category}
-            for t in sorted(txns, key=lambda t: t.date, reverse=True)[:25]
-        ],
+        "recent_transactions": _recent(txns),
     }
 
 
