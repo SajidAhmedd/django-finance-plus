@@ -102,3 +102,46 @@ def _send_budget_email(user, budget, status):
 
 def recent_window(days: int = 365) -> date:
     return date.today() - timedelta(days=days)
+
+
+def add_manual_transaction(user, *, kind: str, merchant: str, amount: Decimal, category: str, on: date):
+    """Store a hand-entered transaction in a per-user 'Manual entries' account, then re-check budgets."""
+    import uuid
+
+    from django_finance.apps.plaid.models import Account, Item
+
+    item, _ = Item.objects.get_or_create(
+        user=user,
+        item_id=f"manual-{user.pk}",
+        defaults={
+            "access_token": f"manual-{user.pk}",
+            "institution_id": "manual",
+            "institution_name": "Manual entries",
+            "status": "GOOD",
+        },
+    )
+    account, _ = Account.objects.get_or_create(
+        item=item,
+        account_id=f"manual-acc-{user.pk}",
+        defaults={
+            "name": "Manual entries",
+            "account_type": "depository",
+            "current_balance": Decimal("0"),
+            "iso_currency_code": "GBP",
+        },
+    )
+    signed = amount if kind == "spend" else -amount  # Plaid convention: spending is positive
+    txn = Transaction.objects.create(
+        account=account,
+        transaction_id=f"manual-{uuid.uuid4().hex}",
+        amount=signed,
+        iso_currency_code="GBP",
+        location={},
+        name=merchant,
+        merchant_name=merchant,
+        pending=False,
+        date=on,
+        primary_personal_finance_category="INCOME" if kind == "income" else category,
+    )
+    check_budgets(user, today=max(on, date.today()))
+    return txn

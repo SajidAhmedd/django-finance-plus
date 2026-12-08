@@ -27,6 +27,20 @@
     <div><label class="text-sm">{{ form.email_alerts }} E-mail me</label>
       <button class="mt-2 w-full text-white bg-blue-700 hover:bg-blue-800 rounded-lg text-sm px-5 py-2.5">Save budget</button></div>
   </form>
+  <section class="bg-white border border-gray-200 rounded-lg shadow p-6">
+    <h3 class="text-lg font-semibold text-gray-800">Add a transaction</h3>
+    <p class="text-sm text-gray-500">Record spending or income by hand. Budgets, alerts, insights and Penny update straight away.</p>
+    <form method="post" action="{% url 'add_transaction' %}" class="mt-4 grid gap-4 md:grid-cols-6 items-end">
+      {% csrf_token %}
+      <div><label class="text-sm">Type</label>{{ txn_form.kind }}</div>
+      <div class="md:col-span-2"><label class="text-sm">Merchant</label>{{ txn_form.merchant }}</div>
+      <div><label class="text-sm">Amount (£)</label>{{ txn_form.amount }}</div>
+      <div><label class="text-sm">Category</label>{{ txn_form.category }}</div>
+      <div><label class="text-sm">Date</label>{{ txn_form.date }}</div>
+      {% if txn_form.errors %}<div class="md:col-span-6 text-sm text-red-700" role="alert">{{ txn_form.errors }}</div>{% endif %}
+      <div class="md:col-span-6"><button class="text-white bg-blue-700 hover:bg-blue-800 rounded-lg text-sm px-5 py-2.5">Add transaction</button></div>
+    </form>
+  </section>
   <section>
     <h3 class="text-lg font-semibold text-gray-800">Recent alerts</h3>
     <ul class="mt-2 text-sm text-gray-600">{% for a in alerts %}<li>{{ a.created_at|date:"d M" }} – {{ a.get_level_display }}: {{ a.budget.get_category_display }} (£{{ a.spent }})</li>{% empty %}<li>No alerts.</li>{% endfor %}</ul>
