@@ -9,7 +9,7 @@ from django.views.generic import TemplateView
 
 from django_finance.apps.insights import assistant, services
 from django_finance.apps.insights.engines import anomalies, forecast, subscriptions
-from django_finance.apps.insights.forms import AskForm, BudgetForm
+from django_finance.apps.insights.forms import AskForm, BudgetForm, ManualTransactionForm
 from django_finance.apps.insights.models import AssistantMessage, Budget, BudgetAlert
 
 
@@ -50,7 +50,7 @@ class BudgetListView(LoginRequiredMixin, View):
             return redirect("budgets")
         return self._render(request, form)
 
-    def _render(self, request, form):
+    def _render(self, request, form, txn_form=None):
         return render(
             request,
             self.template_name,
@@ -58,8 +58,29 @@ class BudgetListView(LoginRequiredMixin, View):
                 "form": form,
                 "statuses": services.budget_statuses(request.user),
                 "alerts": BudgetAlert.objects.filter(budget__user=request.user)[:10],
+                "txn_form": txn_form or ManualTransactionForm(),
             },
         )
+
+
+class ManualTransactionView(LoginRequiredMixin, View):
+    """POST-only: record a hand-entered transaction, then return to the budgets page."""
+
+    def post(self, request):
+        form = ManualTransactionForm(request.POST)
+        if form.is_valid():
+            d = form.cleaned_data
+            services.add_manual_transaction(
+                request.user,
+                kind=d["kind"],
+                merchant=d["merchant"],
+                amount=d["amount"],
+                category=d["category"],
+                on=d["date"],
+            )
+            messages.success(request, "Transaction added.")
+            return redirect("budgets")
+        return BudgetListView()._render(request, BudgetForm(user=request.user), txn_form=form)
 
 
 class BudgetDeleteView(LoginRequiredMixin, View):

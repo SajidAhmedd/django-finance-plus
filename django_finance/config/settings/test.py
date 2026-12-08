@@ -29,3 +29,7 @@ DEBUG = False
 
 # Insights: never call the real Anthropic API from tests
 ANTHROPIC_API_KEY = ""
+
+# Dummy Plaid credentials so link-token views run (the Plaid client is mocked in tests)
+PLAID_CLIENT_ID = "test-client-id"
+PLAID_SECRET = "test-secret"

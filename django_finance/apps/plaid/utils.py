@@ -63,11 +63,12 @@ class PlaidConfig:
         country_codes = settings.PLAID_COUNTRY_CODES.split(",")
         return list(map(lambda x: CountryCode(x), country_codes))
 
-    def _get_redirect_uri(self) -> str:
+    def _get_redirect_uri(self) -> str | None:
         """
-        Returns the redirect URI.
+        Returns the OAuth redirect URI, only if one is configured. Plaid rejects link-token requests whose
+        redirect URI is not registered in the Plaid dashboard, so it must not be sent by default.
         """
-        return f"{settings.APP_URL}/finance"
+        return getattr(settings, "PLAID_REDIRECT_URI", None) or None
 
     def _get_webhook_uri(self) -> str:
         """
