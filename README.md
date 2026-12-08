@@ -33,6 +33,17 @@ python manage.py runserver       # log in, then open Insights / Budgets / Money 
 
 Run the tests: `pytest` (88 tests). Run with Docker: `docker compose up --build`.
 
+## Deploy (Render, free plan)
+
+1. Sign in at [render.com](https://render.com) with GitHub.
+2. **New → Blueprint**, choose this repository. Render reads `render.yaml` and builds the `Dockerfile`.
+3. When asked, set `DEMO_PASSWORD` (password for the demo account) and optionally `ANTHROPIC_API_KEY`.
+4. Open the `.onrender.com` link and log in as `demo@example.com`.
+
+Notes: the free plan sleeps after 15 minutes idle (first visit takes about a minute) and its disk is
+temporary, so the SQLite database and demo data are recreated on each restart. E-mails are written to the
+service logs. Use PostgreSQL and real SMTP for anything beyond a demo.
+
 ## Credit and licence
 
 The original project is by earthcomfy (Hana Belay). The upstream repository has **no licence file**, so all
