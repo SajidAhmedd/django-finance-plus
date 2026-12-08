@@ -27,3 +27,15 @@ services:
         value: claude-haiku-5-5
       - key: ASSISTANT_DAILY_LIMIT
         value: "20"
+      - key: APP_URL
+        value: https://django-finance-plus.onrender.com
+      - key: PLAID_ENV
+        value: sandbox
+      - key: PLAID_PRODUCTS
+        value: transactions
+      - key: PLAID_COUNTRY_CODES
+        value: US
+      - key: PLAID_CLIENT_ID
+        sync: false
+      - key: PLAID_SECRET
+        sync: false

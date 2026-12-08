@@ -262,6 +262,10 @@
                         },
                     });
                     const data = await res.json();
+                    if (!res.ok) {
+                        alert(data.error || "Could not start bank linking. Please try again later.");
+                        throw new Error(data.error || "link token failed");
+                    }
                     const linkToken = data.link_token;
                     localStorage.setItem("link_token", linkToken);
                     return linkToken;
