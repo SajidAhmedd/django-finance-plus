@@ -1,0 +1,29 @@
+# Render Blueprint: one free Docker web service.
+# Deploy: Render dashboard -> New -> Blueprint -> select this repository.
+services:
+  - type: web
+    name: django-finance-plus
+    runtime: docker
+    plan: free
+    region: frankfurt
+    healthCheckPath: /accounts/login/
+    autoDeploy: true
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DJANGO_SETTINGS_MODULE
+        value: django_finance.config.settings.prod
+      - key: ALLOWED_HOSTS
+        value: .onrender.com
+      - key: CSRF_TRUSTED_ORIGINS
+        value: https://*.onrender.com
+      - key: SEED_DEMO_DATA
+        value: "1"
+      - key: DEMO_PASSWORD
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: ANTHROPIC_MODEL
+        value: claude-haiku-5-5
+      - key: ASSISTANT_DAILY_LIMIT
+        value: "20"
