@@ -1,6 +1,7 @@
 import json
 import logging
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.serializers.json import DjangoJSONEncoder
@@ -107,20 +108,27 @@ class CreatePlaidLinkToken(LoginRequiredMixin, View):
     """
 
     def post(self, request, *args, **kwargs):
+        if not (settings.PLAID_CLIENT_ID and settings.PLAID_SECRET):
+            return JsonResponse(
+                {"error": "Bank linking is not configured on this server (PLAID_CLIENT_ID / PLAID_SECRET missing)."},
+                status=503,
+            )
         try:
             data = json.loads(self.request.body)
             plaid_id = data.get("plaid_id")
             new_accounts_detected = data.get("new_accounts_detected")
 
-            link_request = LinkTokenCreateRequest(
+            link_kwargs = dict(
                 products=plaid_config.products,
                 client_name=plaid_config.client_name,
                 country_codes=plaid_config.country_codes,
                 language=plaid_config.language,
                 user=LinkTokenCreateRequestUser(client_user_id=str(self.request.user.id)),
-                redirect_uri=plaid_config.redirect_uri,
                 webhook=plaid_config.webhook_uri,
             )
+            if plaid_config.redirect_uri:  # only needed for OAuth banks, and must be registered with Plaid
+                link_kwargs["redirect_uri"] = plaid_config.redirect_uri
+            link_request = LinkTokenCreateRequest(**link_kwargs)
 
             # In link update mode, include access token and an empty products array
             if plaid_id:
@@ -196,25 +204,28 @@ class PlaidRemoveItemView(LoginRequiredMixin, DeleteView):
     template_name = "plaid/remove_item.html"
     success_url = reverse_lazy("dashboard")
 
+    def get_queryset(self):
+        # Users may only remove their own banks (the original allowed any id).
+        return Item.objects.filter(user=self.request.user)
+
     def delete(self, *args, **kwargs):
         self.object = self.get_object()
+        is_local_only = self.object.item_id.startswith(("demo-", "manual-"))
 
         try:
-            access_token = self.object.access_token
-            remove_request = ItemRemoveRequest(access_token=access_token)
-            plaid_config.client.item_remove(remove_request)
+            if not is_local_only:
+                remove_request = ItemRemoveRequest(access_token=self.object.access_token)
+                plaid_config.client.item_remove(remove_request)
         except Exception as e:
             logger.error(f"Something went wrong in removing plaid item with id {self.object.id} , error: {str(e)}")
-            messages.error(
-                self.request,
-                "Item could not be removed in Plaid. Please try again.",
-            )
+            messages.error(self.request, "Item could not be removed in Plaid. Please try again.")
         else:
             self.object.delete()
             logger.info("Plaid item deleted successfully")
-        finally:
-            items = Item.objects.filter(user=self.request.user)
-            return render(self.request, "components/bank_cards.html", {"items": items})
+
+        # Fixed: the original returned from inside ``finally``, which silently swallowed exceptions (Ruff B012).
+        items = Item.objects.filter(user=self.request.user)
+        return render(self.request, "components/bank_cards.html", {"items": items})
 
 
 class CreatePlaidLinkEvent(LoginRequiredMixin, View):
