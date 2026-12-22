@@ -12,12 +12,14 @@ CN7021 Advanced Software Engineering group project at the University of East Lon
 | F1 | Category budgets with warning/exceeded alerts and e-mail | `apps/insights/engines/budgets.py`, `services.py` |
 | F2 | Recurring subscription detector | `apps/insights/engines/subscriptions.py` |
 | F3 | Unusual-transaction detection (modified z-score, duplicates, new large merchants) | `apps/insights/engines/anomalies.py` |
-| F4 | Next-month spending forecast (Holt's linear smoothing, backtested) | `apps/insights/engines/forecast.py` |
+| F4 | Next-month spending forecast (simple exponential smoothing, or Holt's method with 24+ months of history; backtested) | `apps/insights/engines/forecast.py` |
 | F5 | AI money assistant "Penny" using the Claude API | `apps/insights/assistant.py` |
-| SE | GitHub Actions CI, Docker, 39 new tests, security and correctness fixes | `.github/`, `Dockerfile`, `tests/insights/` |
+| F1+ | Add transactions by hand (budgets, insights and the assistant react straight away, no bank link needed) | Budgets page, `services.add_manual_transaction` |
+| SE | GitHub Actions CI, Docker, 54 new tests, security and correctness fixes | `.github/`, `Dockerfile`, `tests/insights/` |
 
 Fixes to the original: `DEBUG` env var was always truthy; dashboard income/expense were inverted;
-`fido2` 2.x broke two-factor authentication.
+`fido2` 2.x broke two-factor authentication; removing a bank failed silently (`return` inside `finally`) and
+did not check that the bank belonged to the current user.
 
 ## Run it locally (no Plaid keys needed)
 
@@ -31,7 +33,7 @@ python manage.py seed_demo_data --email demo@example.com --password demo12345
 python manage.py runserver       # log in, then open Insights / Budgets / Money assistant
 ```
 
-Run the tests: `pytest` (88 tests). Run with Docker: `docker compose up --build`.
+Run the tests: `pytest` (103 tests, 92% coverage). Run with Docker: `docker compose up --build`.
 
 ## Deploy (Render, free plan)
 
